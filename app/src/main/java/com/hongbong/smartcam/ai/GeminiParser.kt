@@ -13,8 +13,8 @@ object GeminiParser {
 
     /** 카메라 앱에 맞지 않는 모델(이미지 생성, 음성, 임베딩 등)은 목록에서 숨긴다. */
     private val HIDDEN_KEYWORDS = listOf(
-        "embedding", "tts", "image-generation", "imagen", "live", "audio", "aqa", "veo", "lyria",
-        "robotics", "computer-use", "transcribe", "gemma", "learnlm", "native-audio",
+        "embedding", "tts", "image", "imagen", "live", "audio", "aqa", "veo", "lyria", "banana",
+        "robotics", "computer-use", "transcribe", "omni", "customtools", "gemma", "learnlm", "thinking",
     )
 
     private fun JsonElement?.asObj(): JsonObject? = this as? JsonObject
@@ -79,7 +79,7 @@ object GeminiParser {
             code in 500..599 -> ErrorKind.SERVER
             else -> ErrorKind.BAD_RESPONSE
         }
-        return GeminiException(kind, msg)
+        return GeminiException(kind, msg, code)
     }
 
     /** models.list 응답에서 generateContent 지원 + 이미지 입력 가능한 모델만 추천 순으로. */

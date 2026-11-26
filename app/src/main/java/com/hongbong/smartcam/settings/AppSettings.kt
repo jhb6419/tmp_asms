@@ -57,6 +57,19 @@ object AppSettings {
             ?: BuildConfig.GEMINI_MODEL.ifBlank { DEFAULT_MODEL }
         set(v) = prefs.edit().putString("model", v.trim()).apply()
 
+    /** 마지막으로 조회한 모델 목록 (추천 순). 선택 모델이 혼잡할 때 대체 모델로 사용 */
+    var knownModels: List<String>
+        get() = prefs.getString("models_cache", "").orEmpty().split('\n').filter { it.isNotBlank() }
+        set(v) = prefs.edit().putString("models_cache", v.joinToString("\n")).apply()
+
+    /** 선택 모델이 실패할 때 차례로 시도할 모델 (최대 2개, 빠른 flash 계열 우선) */
+    fun fallbackModels(current: String = model): List<String> {
+        val known = knownModels.filter { it != current }
+        val pool = known.ifEmpty { listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash") }
+        return pool.filter { it != current && it.contains("flash") && !it.contains("preview") }.take(2)
+            .ifEmpty { pool.filter { it != current }.take(2) }
+    }
+
     /** 사용자 취향 (예: "따뜻한 톤 선호, 과한 보정 싫음") → AI 프롬프트에 추가됨 */
     var stylePreference: String
         get() = prefs.getString("style", "") ?: ""

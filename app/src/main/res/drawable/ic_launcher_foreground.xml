@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- 카메라 몸체 -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M40,38L44,33H58L62,38H72A6,6 0,0 1,78 44V70A6,6 0,0 1,72 76H36A6,6 0,0 1,30 70V44A6,6 0,0 1,36 38Z"/>
+    <!-- 렌즈 -->
+    <path android:pathData="M41,57a13,13 0,1 0,26 0a13,13 0,1 0,-26 0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="44" android:startY="47" android:endX="64" android:endY="67">
+                <item android:offset="0" android:color="#FF4F46E5"/>
+                <item android:offset="1" android:color="#FFDB2777"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#E6FFFFFF" android:strokeWidth="2.2"
+        android:pathData="M46,57a8,8 0,1 0,16 0a8,8 0,1 0,-16 0Z"/>
+    <path android:fillColor="#D9FFFFFF"
+        android:pathData="M48.1,53.5a2.4,2.4 0,1 0,4.8 0a2.4,2.4 0,1 0,-4.8 0Z"/>
+    <!-- AI 반짝임 -->
+    <path android:fillColor="#FFFDE047"
+        android:pathData="M74,24Q75.2,30.8 82,32Q75.2,33.2 74,40Q72.8,33.2 66,32Q72.8,30.8 74,24Z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M84,40Q84.6,43.4 88,44Q84.6,44.6 84,48Q83.4,44.6 80,44Q83.4,43.4 84,40Z"/>
+</vector>

@@ -3,6 +3,7 @@ package com.hongbong.smartcam.edit
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -60,7 +61,7 @@ object ColorAdjust {
     }
 
     /** 갤러리 Pictures/SmartCam 에 저장 */
-    suspend fun saveToGallery(context: Context, bitmap: Bitmap): Boolean = withContext(Dispatchers.IO) {
+    suspend fun saveToGallery(context: Context, bitmap: Bitmap): Uri? = withContext(Dispatchers.IO) {
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "SmartCam_${System.currentTimeMillis()}.jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -69,7 +70,7 @@ object ColorAdjust {
             put(MediaStore.Images.Media.IS_PENDING, 1)   // 다 쓰기 전엔 갤러리에 안 보이게
         }
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext null
         val ok = try {
             resolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) } == true
         } catch (e: Exception) {
@@ -80,6 +81,6 @@ object ColorAdjust {
         } else {
             resolver.delete(uri, null, null)   // 깨진 빈 파일 남기지 않기
         }
-        ok
+        if (ok) uri else null
     }
 }

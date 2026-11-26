@@ -27,7 +27,14 @@ enum class FlashChoice(val label: String) { AI("AI"), AUTO("자동"), ON("켬"),
 
 class CamViewModel : ViewModel() {
     // 설정 화면 (키가 없으면 처음에 자동으로 열림)
-    var showSettings by mutableStateOf(!AppSettings.hasApiKey)
+    var showSettings by mutableStateOf(false)
+    // 키가 없으면 소개 화면부터
+    var showWelcome by mutableStateOf(!AppSettings.hasApiKey); private set
+
+    fun finishWelcome() {
+        showWelcome = false
+        if (!AppSettings.hasApiKey) openSettings()
+    }
 
     // ───── 촬영 화면 ─────
     var sceneAdvice by mutableStateOf<SceneAdvice?>(null); private set
@@ -97,6 +104,7 @@ class CamViewModel : ViewModel() {
         sceneJob = viewModelScope.launch {
             try {
                 val advice = GeminiClient.analyzeScene(frame, z)
+                noteFallback()
                 sceneZoom = z
                 sceneLens = lens
                 sceneAdvice = advice
@@ -107,6 +115,14 @@ class CamViewModel : ViewModel() {
             } finally {
                 sceneAnalyzing = false
             }
+        }
+    }
+
+    /** 선택 모델이 혼잡해서 대체 모델로 처리됐으면 알려준다 */
+    private fun noteFallback() {
+        val used = GeminiClient.lastUsedModel
+        if (used.isNotBlank() && used != AppSettings.model) {
+            message = "${AppSettings.model} 응답이 없어 $used 모델로 분석했어요"
         }
     }
 
@@ -141,6 +157,7 @@ class CamViewModel : ViewModel() {
         colorJob = viewModelScope.launch {
             try {
                 val advice = GeminiClient.analyzeColor(img)
+                noteFallback()
                 colorAdvice = advice
                 params = ColorParams(advice.brightness, advice.contrast, advice.saturation, advice.warmth)
             } catch (e: CancellationException) {
@@ -159,18 +176,39 @@ class CamViewModel : ViewModel() {
         colorAdvice?.let { params = ColorParams(it.brightness, it.contrast, it.saturation, it.warmth) }
     }
 
+    /** 마지막으로 저장한 사진 (촬영 화면 왼쪽 아래 썸네일) */
+    var lastSavedUri by mutableStateOf<android.net.Uri?>(null); private set
+    var lastThumb by mutableStateOf<Bitmap?>(null); private set
+
     fun save(context: Context, onDone: () -> Unit) {
         val src = photo ?: return
         if (saving) return
         saving = true
         viewModelScope.launch {
-            val ok = runCatching {
+            val uri = runCatching {
                 val rendered = ColorAdjust.render(src, params)
-                try { ColorAdjust.saveToGallery(context, rendered) } finally { rendered.recycle() }
-            }.getOrDefault(false)
-            message = if (ok) "갤러리에 저장했어요 (Pictures/SmartCam)" else "저장 실패"
+                try {
+                    val u = ColorAdjust.saveToGallery(context, rendered)
+                    if (u != null) {
+                        val s = 240f / maxOf(rendered.width, rendered.height)
+                        lastThumb = Bitmap.createScaledBitmap(
+                            rendered, (rendered.width * s).toInt().coerceAtLeast(1),
+                            (rendered.height * s).toInt().coerceAtLeast(1), true
+                        )
+                    }
+                    u
+                } finally {
+                    rendered.recycle()
+                }
+            }.getOrNull()
             saving = false
-            if (ok) onDone()
+            if (uri != null) {
+                lastSavedUri = uri
+                message = "갤러리에 저장했어요"
+                onDone()
+            } else {
+                message = "저장하지 못했어요"
+            }
         }
     }
 
@@ -226,6 +264,7 @@ class CamViewModel : ViewModel() {
             try {
                 val list = GeminiClient.listModels(key)
                 models = list
+                AppSettings.knownModels = list.map { it.id }
                 if (list.isNotEmpty() && list.none { it.id == modelId }) {
                     selectModel(list.first().id)
                 }
@@ -249,6 +288,35 @@ class CamViewModel : ViewModel() {
         if (clean.isEmpty()) return
         AppSettings.model = clean
         modelId = clean
+    }
+
+    /** 목록의 모델을 차례로 테스트해 실제로 응답하는 모델을 자동 선택 */
+    fun findWorkingModel() {
+        val key = AppSettings.apiKey
+        if (key.isBlank() || settingsBusy) return
+        settingsBusy = true
+        viewModelScope.launch {
+            try {
+                if (models.isEmpty()) {
+                    models = GeminiClient.listModels(key)
+                    AppSettings.knownModels = models.map { it.id }
+                }
+                val candidates = (listOf(modelId) + models.map { it.id }).distinct().take(8)
+                val found = GeminiClient.findWorkingModel(key, candidates) { status("$it 확인 중…") }
+                if (found != null) {
+                    selectModel(found)
+                    status("$found 모델이 정상 응답해요. 이 모델로 설정했어요")
+                } else {
+                    status("응답하는 모델을 찾지 못했어요. Gemini 서버가 혼잡할 수 있으니 잠시 후 다시 시도해주세요", true)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                status(e.toUserMessage("모델 확인 실패"), true)
+            } finally {
+                settingsBusy = false
+            }
+        }
     }
 
     fun testConnection() {

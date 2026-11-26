@@ -1,6 +1,6 @@
-# SmartCam: AI 자동 세팅 카메라 (v0.2)
+# SmartCam: AI 자동 세팅 카메라 (v0.3)
 
-> 바로 설치: [`apk/SmartCam-v0.2.apk`](apk/SmartCam-v0.2.apk) · 변경 내역과 개선 계획: [IMPROVEMENTS.md](IMPROVEMENTS.md)
+> 바로 설치: [`apk/SmartCam-v0.3.apk`](apk/SmartCam-v0.3.apk) · 변경 내역과 개선 계획: [IMPROVEMENTS.md](IMPROVEMENTS.md)
 
 Gemini가 장면을 보고 촬영 세팅을 자동으로 맞추고, 찍은 사진의 색감 보정값을 추천해 주는 안드로이드 카메라 앱입니다.
 

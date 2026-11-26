@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.Base64
 import com.hongbong.smartcam.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
@@ -67,10 +68,31 @@ object GeminiClient {
                 }
             }
         }
-        val (code, body) = post(apiKey, modelId, payload)
+        val (code, body) = postWithRetry(apiKey, modelId, payload)
         if (code != 200) throw GeminiParser.mapHttpError(code, body)
         GeminiParser.extractText(body)
     }
+
+    /**
+     * 후보 모델을 차례로 연결 테스트해서 처음으로 성공한 모델 ID 를 돌려준다.
+     * @param onTry 진행 상황 표시용
+     */
+    suspend fun findWorkingModel(apiKey: String, candidates: List<String>, onTry: (String) -> Unit): String? {
+        for (id in candidates) {
+            onTry(id)
+            try {
+                testConnection(apiKey, id)
+                return id
+            } catch (e: GeminiException) {
+                if (e.kind == ErrorKind.AUTH || e.kind == ErrorKind.NETWORK) throw e
+            }
+        }
+        return null
+    }
+
+    /** 마지막 분석에 실제로 사용된 모델 (대체 모델로 넘어갔는지 확인용) */
+    @Volatile var lastUsedModel: String = ""
+        private set
 
     // ───────── 카메라 기능 ─────────
 
@@ -122,25 +144,46 @@ object GeminiClient {
             }
         }
 
-        var (code, body) = post(key, model, payload(systemPrompt, imageB64, userText, schema))
+        // 선택 모델 → (혼잡/사용불가/한도초과면) 대체 모델 순으로 시도
+        var lastError: GeminiException? = null
+        for (candidate in listOf(model) + AppSettings.fallbackModels(model)) {
+            try {
+                val text = generate(key, candidate, systemPrompt, imageB64, userText, schema)
+                val result = try {
+                    json.decodeFromString(deserializer, GeminiParser.extractJsonObject(text))
+                } catch (e: GeminiException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw GeminiException(ErrorKind.BAD_RESPONSE, "결과 형식 오류")
+                }
+                lastUsedModel = candidate
+                return result
+            } catch (e: GeminiException) {
+                lastError = e
+                if (e.kind !in FALLBACK_KINDS) throw e
+            }
+        }
+        throw lastError ?: GeminiException(ErrorKind.SERVER, "알 수 없는 오류")
+    }
+
+    private val FALLBACK_KINDS = setOf(ErrorKind.SERVER, ErrorKind.MODEL, ErrorKind.QUOTA, ErrorKind.TIMEOUT)
+
+    /** 한 모델로 생성. 스키마/thinking 설정을 거부(400)하면 기본 설정으로 1회 재시도 */
+    private suspend fun generate(
+        key: String, model: String, system: String, imageB64: String, userText: String, schema: JsonObject
+    ): String {
+        var (code, body) = postWithRetry(key, model, payload(model, system, imageB64, userText, schema, tuned = true))
         if (code == 400 && GeminiParser.mapHttpError(code, body).kind == ErrorKind.BAD_REQUEST) {
-            // 일부 모델은 responseSchema 를 지원하지 않는다 → 스키마 없이 1회 재시도
-            val retry = post(key, model, payload(systemPrompt, imageB64, userText, null))
+            val retry = postWithRetry(key, model, payload(model, system, imageB64, userText, null, tuned = false))
             code = retry.first; body = retry.second
         }
         if (code != 200) throw GeminiParser.mapHttpError(code, body)
-
-        val text = GeminiParser.extractText(body)
-        return try {
-            json.decodeFromString(deserializer, GeminiParser.extractJsonObject(text))
-        } catch (e: GeminiException) {
-            throw e
-        } catch (e: Exception) {
-            throw GeminiException(ErrorKind.BAD_RESPONSE, "결과 형식 오류")
-        }
+        return GeminiParser.extractText(body)
     }
 
-    private fun payload(system: String, imageB64: String, userText: String, schema: JsonObject?) = buildJsonObject {
+    private fun payload(
+        model: String, system: String, imageB64: String, userText: String, schema: JsonObject?, tuned: Boolean
+    ) = buildJsonObject {
         putJsonObject("systemInstruction") {
             putJsonArray("parts") { addJsonObject { put("text", system) } }
         }
@@ -162,6 +205,10 @@ object GeminiClient {
             put("responseMimeType", "application/json")
             put("temperature", 0.2)
             if (schema != null) put("responseSchema", schema)
+            // 2.5 flash 계열은 생각(thinking) 단계를 끄면 응답이 몇 배 빨라진다 (카메라는 속도가 중요)
+            if (tuned && model.contains("2.5-flash")) {
+                putJsonObject("thinkingConfig") { put("thinkingBudget", 0) }
+            }
         }
     }
 
@@ -174,6 +221,19 @@ object GeminiClient {
             .post(payload.toString().toRequestBody(JSON_MEDIA))
             .build()
         return execute(request)
+    }
+
+    private val RETRY_CODES = setOf(500, 502, 503, 504)
+
+    /** 일시적 서버 오류(500/503 등 — 'model is overloaded')는 잠깐 기다렸다 최대 2번 더 시도 */
+    private suspend fun postWithRetry(apiKey: String, modelId: String, payload: JsonObject): Pair<Int, String> {
+        var attempt = 0
+        while (true) {
+            val res = post(apiKey, modelId, payload)
+            if (res.first !in RETRY_CODES || attempt >= 2) return res
+            attempt++
+            delay(1200L * attempt)
+        }
     }
 
     /** 취소 가능한 비동기 호출 */
