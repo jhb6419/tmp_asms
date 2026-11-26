@@ -46,6 +46,20 @@ object CameraSettings {
         }
     }
 
+    /** 사용자가 고른 플래시 > AI 추천 순. 플래시가 없는 렌즈(전면 등)는 항상 끔 */
+    fun flashMode(choice: com.hongbong.smartcam.ui.FlashChoice, advice: SceneAdvice?, hasFlash: Boolean): Int {
+        if (!hasFlash) return ImageCapture.FLASH_MODE_OFF
+        val f = when (choice) {
+            com.hongbong.smartcam.ui.FlashChoice.AI -> advice?.flash ?: "AUTO"
+            else -> choice.name
+        }
+        return when (f) {
+            "ON" -> ImageCapture.FLASH_MODE_ON
+            "OFF" -> ImageCapture.FLASH_MODE_OFF
+            else -> ImageCapture.FLASH_MODE_AUTO
+        }
+    }
+
     fun reset(camera: Camera, imageCapture: ImageCapture) = apply(camera, imageCapture, SceneAdvice())
 
     fun wbLabel(wb: String) = when (wb) {

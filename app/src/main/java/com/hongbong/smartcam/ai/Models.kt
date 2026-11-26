@@ -10,6 +10,7 @@ data class SceneAdvice(
     val exposureEv: Float = 0f,             // -2.0 ~ 2.0
     val whiteBalance: String = "AUTO",      // AUTO, DAYLIGHT, CLOUDY, SHADE, INCANDESCENT, FLUORESCENT
     val flash: String = "AUTO",             // AUTO, ON, OFF
+    val zoomSuggestion: Float = 0f,         // 추천 줌 배율 (0 = 현재 유지)
     val tips: List<String> = emptyList(),   // 구도 팁 (최대 3개)
     val reason: String = "",
     // ── 화면 가이드 (좌표는 0~1000, 화면 기준) ──

@@ -10,6 +10,8 @@ object Prompts {
         - exposureEv: exposure compensation to apply, number from -2.0 to 2.0 (0 if metering is already fine)
         - whiteBalance: one of AUTO, DAYLIGHT, CLOUDY, SHADE, INCANDESCENT, FLUORESCENT
         - flash: one of AUTO, ON, OFF
+        - zoomSuggestion: recommended zoom ratio (e.g. 1.0, 2.0, 3.0) if changing zoom would clearly improve
+          the shot (e.g. tighter crop for portraits/food, less distortion); 0 if the current zoom is fine
         - tips: array of up to 3 short Korean composition tips specific to THIS frame
           (where to move the subject, horizon tilt, camera height/angle, cropping, distracting elements)
         - reason: one short Korean sentence explaining the chosen settings

@@ -61,7 +61,7 @@ fun EditScreen(vm: CamViewModel) {
                 color = Color.White, fontSize = 12.sp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
             )
-            if (vm.analyzing) {
+            if (vm.colorAnalyzing) {
                 CircularProgressIndicator(color = Accent, modifier = Modifier.align(Alignment.Center))
             }
         }
@@ -70,7 +70,10 @@ fun EditScreen(vm: CamViewModel) {
             vm.colorAdvice?.let {
                 Text("AI 추천: ${it.style}", color = Accent, fontWeight = FontWeight.Bold)
                 if (it.summary.isNotBlank()) Text(it.summary, color = Color(0xCCFFFFFF), fontSize = 12.sp)
-                Spacer(Modifier.height(6.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { vm.resetParams() }) { Text("보정 없음", fontSize = 12.sp) }
+                if (vm.colorAdvice != null) TextButton(onClick = { vm.applyAiParams() }) { Text("AI 추천값", fontSize = 12.sp) }
             }
             val p = vm.params
             AdjustSlider("밝기", p.brightness) { vm.params = p.copy(brightness = it) }
@@ -82,9 +85,9 @@ fun EditScreen(vm: CamViewModel) {
                 OutlinedButton(onClick = { vm.discard() }, modifier = Modifier.weight(1f)) { Text("다시 찍기") }
                 OutlinedButton(
                     onClick = { vm.analyzeColor() },
-                    enabled = !vm.analyzing,
+                    enabled = !vm.colorAnalyzing,
                     modifier = Modifier.weight(1f)
-                ) { Text("AI 다시 보정") }
+                ) { Text(if (vm.colorAdvice == null) "AI 보정" else "AI 다시 보정") }
                 Button(
                     onClick = { vm.save(context) { vm.discard() } },
                     enabled = !vm.saving,
