@@ -1,0 +1,3 @@
+# 이 파일을 참고해서 local.properties 에 아래 두 줄을 추가하세요 (sdk.dir 은 Android Studio가 자동 생성)
+GEMINI_API_KEY=여기에_API_키
+GEMINI_MODEL=gemini-2.5-flash
